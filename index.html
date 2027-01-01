@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="lv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bill Manager">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>Bill Manager</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--muted:#91a0b7;--line:#26354b;--green:#39c98a;--amber:#f4bd55;--red:#ff7474}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#111d30,#0b1220 280px);color:#f4f7fb;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+    main{max-width:680px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;padding:20px 2px 18px}.brand{font-size:23px;font-weight:800;letter-spacing:-.6px}.sub{color:var(--muted);font-size:13px;margin-top:3px}
+    .pill{border:1px solid #31516b;color:#a8d7f0;border-radius:99px;padding:7px 10px;font-size:12px}
+    .summary{background:linear-gradient(135deg,#1d3650,#14253a);border:1px solid #29415b;border-radius:22px;padding:19px;margin-bottom:20px}.summary small{color:#b4c5d8}.total{font-size:35px;font-weight:800;margin:5px 0 14px;letter-spacing:-1px}.stats{display:flex;justify-content:space-between;color:#c3d0df;font-size:13px}.bar{height:7px;background:#34465d;border-radius:10px;overflow:hidden;margin-top:12px}.bar span{display:block;height:100%;background:var(--green);width:0}
+    .actions{display:flex;gap:9px;margin:15px 0 20px}.btn{border:0;border-radius:13px;padding:13px 15px;font-weight:700;font-size:14px;cursor:pointer;background:var(--green);color:#062217}.btn.secondary{background:#26364d;color:#eaf1f8}.btn.ghost{background:transparent;border:1px solid var(--line);color:#dce7f3}.btn:active{transform:scale(.98)}
+    h2{font-size:17px;margin:20px 2px 12px}.filters{display:flex;gap:7px;margin-bottom:12px}.filter{background:transparent;color:var(--muted);border:1px solid var(--line);padding:8px 13px;border-radius:99px}.filter.active{background:#20354b;color:white;border-color:#41617d}
+    .bill{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:9px 0}.billtop{display:flex;justify-content:space-between;gap:12px}.billname{font-weight:700}.amount{font-weight:800;white-space:nowrap}.meta{font-size:12px;color:var(--muted);margin-top:5px}.billbottom{display:flex;justify-content:space-between;align-items:center;margin-top:13px;gap:8px}.status{font-size:11px;padding:6px 9px;border-radius:99px;background:#3c3421;color:var(--amber)}.status.paid{background:#173c31;color:#83e5b7}.smallbtn{background:#26364d;color:#e8f0f8;border:0;border-radius:10px;padding:9px 11px;font-size:12px;font-weight:700}
+    .empty{text-align:center;color:var(--muted);padding:28px 8px;background:var(--panel);border-radius:16px}
+    dialog{border:1px solid var(--line);border-radius:20px;background:#142033;color:#f4f7fb;width:min(94vw,480px);padding:20px}dialog::backdrop{background:#000a}label{display:block;font-size:12px;color:#aebdd0;margin:13px 0 6px}input,select{width:100%;background:#0d1726;border:1px solid #34465d;color:white;border-radius:11px;padding:13px;font-size:16px} .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formactions{display:flex;gap:8px;margin-top:18px}.formactions button{flex:1}
+    .notice{font-size:12px;color:var(--muted);line-height:1.5;margin:16px 3px}.settings{border-top:1px solid var(--line);margin-top:24px;padding-top:18px}.toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#e8f3ff;color:#102033;padding:11px 16px;border-radius:12px;font-size:13px;display:none;box-shadow:0 8px 30px #0008;z-index:5}
+  </style>
+</head>
+<body>
+<main>
+  <header class="top"><div><div class="brand">◈ Bill Manager</div><div class="sub">Tavi maksājumi. Vienuviet.</div></div><div class="pill" id="monthLabel"></div></header>
+  <section class="summary">
+    <small>Plānotie maksājumi šajā mēnesī</small><div class="total" id="monthTotal">€0.00</div>
+    <div class="stats"><span id="paidText">Apmaksāts €0.00</span><span id="leftText">Atlicis €0.00</span></div>
+    <div class="bar"><span id="progress"></span></div>
+  </section>
+  <div class="actions"><button class="btn" id="addBtn">＋ Pievienot rēķinu</button><button class="btn secondary" id="notifyBtn">Atgādinājumi</button></div>
+  <h2>Maksājumi</h2>
+  <div class="filters"><button class="filter active" data-filter="all">Visi</button><button class="filter" data-filter="unpaid">Jāmaksā</button><button class="filter" data-filter="paid">Apmaksāti</button></div>
+  <section id="billList"></section>
+  <section class="settings">
+    <h2>Atgādinājumu iestatījumi</h2>
+    <div class="row"><div><label for="remindDays">Atgādināt dienas pirms termiņa</label><select id="remindDays"><option value="7">7 dienas</option><option value="3" selected>3 dienas</option><option value="1">1 dienu</option><option value="0">Termiņa dienā</option></select></div><div><label for="remindTime">Paziņojuma laiks</label><input id="remindTime" type="time" value="09:00"></div></div>
+    <p class="notice">Piezīme: pārlūka paziņojumi iPhone darbojas pēc lietotnes pievienošanas sākuma ekrānam un atļaujas piešķiršanas. Uzticamiem paziņojumiem arī tad, kad lietotne ilgstoši nav atvērta, vēlāk jāpievieno servera push paziņojumu serviss. Kalendāra ierakstus var eksportēt .ics formātā.</p>
+    <button class="btn ghost" id="exportBtn">Eksportēt kalendāra failu (.ics)</button>
+    <button class="btn ghost" id="backupBtn" style="margin-left:6px">Datu rezerves kopija</button>
+    <input type="file" id="restoreFile" accept="application/json" hidden>
+    <button class="btn ghost" id="restoreBtn" style="margin:8px 0 0 6px">Atjaunot kopiju</button>
+  </section>
+</main>
+<dialog id="billDialog">
+  <form id="billForm">
+    <h2 id="dialogTitle" style="margin:0 0 8px">Jauns rēķins</h2>
+    <input type="hidden" id="billId">
+    <label for="billName">Nosaukums</label><input id="billName" required placeholder="Piemēram, elektrība">
+    <div class="row"><div><label for="billAmount">Summa (€)</label><input id="billAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div><div><label for="billDay">Maksājuma diena</label><input id="billDay" type="number" min="1" max="31" required placeholder="15"></div></div>
+    <div class="row"><div><label for="billRepeat">Atkārtošanās</label><select id="billRepeat"><option value="monthly">Katru mēnesi</option><option value="yearly">Katru gadu</option><option value="once">Vienreizējs</option></select></div><div><label for="billStart">Pirmais termiņš</label><input id="billStart" type="date" required></div></div>
+    <label for="billNote">Piezīme (nav obligāta)</label><input id="billNote" placeholder="Rēķina numurs, piezīmes…">
+    <div class="formactions"><button type="button" class="btn secondary" id="cancelBtn">Atcelt</button><button class="btn" type="submit">Saglabāt</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const money=n=>'€'+Number(n||0).toFixed(2);
+const today=new Date();
+const monthNames=['janvāris','februāris','marts','aprīlis','maijs','jūnijs','jūlijs','augusts','septembris','oktobris','novembris','decembris'];
+let bills=JSON.parse(localStorage.getItem('billManagerBills')||'null')||[
+ {id:'rent',name:'Dzīvokļa īre',amount:220,day:5,repeat:'monthly',start:dateISO(2027,0,5),paidMonths:[],note:''},
+ {id:'fuel',name:'Neste',amount:150,day:10,repeat:'monthly',start:dateISO(2027,0,10),paidMonths:[],note:''},
+ {id:'lmt',name:'LMT',amount:30,day:15,repeat:'monthly',start:dateISO(2027,0,15),paidMonths:[],note:''},
+ {id:'octa',name:'OCTA',amount:26,day:20,repeat:'monthly',start:dateISO(2027,0,20),paidMonths:[],note:''}
+];
+let activeFilter='all';
+function dateISO(y,m,d){return new Date(y,m,d).toISOString().slice(0,10)}
+function save(){localStorage.setItem('billManagerBills',JSON.stringify(bills));render()}
+function keyFor(b,y,m){return b.id+'_'+y+'_'+m}
+function dueDate(b,y,m){const d=Math.min(Number(b.day),new Date(y,m+1,0).getDate());return new Date(y,m,d)}
+function instances(){
+ const out=[]; const y=today.getFullYear(),m=today.getMonth();
+ for(const b of bills){
+  const start=new Date((b.start||dateISO(y,m,1))+'T12:00:00');
+  for(let off=-1;off<=12;off++){
+   const dt=new Date(y,m+off,1); let due;
+   if(b.repeat==='once'){due=new Date(start);if(due.getFullYear()!==dt.getFullYear()||due.getMonth()!==dt.getMonth())continue}
+   else if(b.repeat==='yearly'){if(dt.getMonth()!==start.getMonth())continue;due=dueDate(b,dt.getFullYear(),dt.getMonth())}
+   else due=dueDate(b,dt.getFullYear(),dt.getMonth());
+   if(due<new Date(start.getFullYear(),start.getMonth(),start.getDate()))continue;
+   const k=keyFor(b,due.getFullYear(),due.getMonth());
+   out.push({b,due,k,paid:(b.paidMonths||[]).includes(k)});
+  }
+ }
+ return out.sort((a,b)=>a.due-b.due)
+}
+function render(){
+ $('monthLabel').textContent=monthNames[today.getMonth()]+' '+today.getFullYear();
+ const current=instances().filter(x=>x.due.getMonth()===today.getMonth()&&x.due.getFullYear()===today.getFullYear());
+ const total=current.reduce((s,x)=>s+Number(x.b.amount),0),paid=current.filter(x=>x.paid).reduce((s,x)=>s+Number(x.b.amount),0);
+ $('monthTotal').textContent=money(total);$('paidText').textContent='Apmaksāts '+money(paid);$('leftText').textContent='Atlicis '+money(total-paid);$('progress').style.width=(total?paid/total*100:0)+'%';
+ const list=instances().filter(x=>activeFilter==='all'||(activeFilter==='paid'?x.paid:!x.paid)).filter(x=>x.due>=new Date(today.getFullYear(),today.getMonth()-1,1));
+ $('billList').innerHTML=list.length?list.map(x=>`<article class="bill"><div class="billtop"><div><div class="billname">${esc(x.b.name)}</div><div class="meta">${x.due.toLocaleDateString('lv-LV',{day:'numeric',month:'long',year:'numeric'})} · ${x.b.repeat==='monthly'?'Katru mēnesi':x.b.repeat==='yearly'?'Katru gadu':'Vienreizējs'}</div></div><div class="amount">${money(x.b.amount)}</div></div><div class="billbottom"><span class="status ${x.paid?'paid':''}">${x.paid?'Apmaksāts':'Nav apmaksāts'}</span><div><button class="smallbtn" data-pay="${x.k}">${x.paid?'Atzīmēt neapmaksātu':'Apmaksāts ✓'}</button> <button class="smallbtn" data-edit="${x.b.id}">Rediģēt</button></div></div></article>`).join(''):'<div class="empty">Šeit pagaidām nekā nav.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2400)}
+$('billList').addEventListener('click',e=>{
+ const pay=e.target.dataset.pay,edit=e.target.dataset.edit;
+ if(pay){const x=instances().find(x=>x.k===pay);if(x){x.b.paidMonths=x.b.paidMonths||[];x.paid?x.b.paidMonths=x.b.paidMonths.filter(k=>k!==pay):x.b.paidMonths.push(pay);save()}}
+ if(edit){const b=bills.find(x=>x.id===edit);if(b)openForm(b)}
+});
+document.querySelectorAll('.filter').forEach(btn=>btn.addEventListener('click',()=>{activeFilter=btn.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===btn));render()}));
+function openForm(b=null){
+ $('billForm').reset();$('billId').value=b?.id||'';$('dialogTitle').textContent=b?'Rediģēt rēķinu':'Jauns rēķins';
+ $('billName').value=b?.name||'';$('billAmount').value=b?.amount??'';$('billDay').value=b?.day??'';$('billRepeat').value=b?.repeat||'monthly';$('billStart').value=b?.start||dateISO(today.getFullYear(),today.getMonth(),Math.min(1,28));$('billNote').value=b?.note||'';$('billDialog').showModal()
+}
+$('addBtn').onclick=()=>openForm();$('cancelBtn').onclick=()=>$('billDialog').close();
+$('billForm').onsubmit=e=>{e.preventDefault();const id=$('billId').value;const obj={id:id||crypto.randomUUID(),name:$('billName').value.trim(),amount:Number($('billAmount').value),day:Number($('billDay').value),repeat:$('billRepeat').value,start:$('billStart').value,note:$('billNote').value,paidMonths:id?(bills.find(x=>x.id===id)?.paidMonths||[]):[]};if(id)bills=bills.map(x=>x.id===id?obj:x);else bills.push(obj);save();$('billDialog').close();toast('Rēķins saglabāts')};
+$('notifyBtn').onclick=async()=>{if(!('Notification'in window)){toast('Šī pārlūkprogramma neatbalsta paziņojumus');return}const p=await Notification.requestPermission();toast(p==='granted'?'Paziņojumu atļauja piešķirta':'Paziņojumi nav atļauti');if(p==='granted')checkReminders()};
+function checkReminders(){
+ if(!('Notification'in window)||Notification.permission!=='granted')return;
+ const days=Number($('remindDays').value),now=new Date();const key='billManagerNotified_'+dateISO(now.getFullYear(),now.getMonth(),now.getDate());
+ const sent=JSON.parse(localStorage.getItem(key)||'[]');
+ instances().filter(x=>!x.paid).forEach(x=>{const diff=Math.round((new Date(x.due.getFullYear(),x.due.getMonth(),x.due.getDate())-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/86400000);const id=x.k+'_'+days;if(diff===days&&!sent.includes(id)){new Notification('Rēķina apmaksas atgādinājums',{body:x.b.name+' · '+money(x.b.amount)+' · termiņš '+x.due.toLocaleDateString('lv-LV')});sent.push(id)}});localStorage.setItem(key,JSON.stringify(sent))
+}
+$('exportBtn').onclick=()=>{
+ const events=instances().filter(x=>!x.paid&&x.due>=new Date(today.getFullYear(),today.getMonth(),today.getDate()));
+ const fmt=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bill Manager//LV'];
+ events.forEach(x=>{ics.push('BEGIN:VEVENT','UID:'+x.k+'@billmanager','DTSTAMP:'+fmt(new Date())+'T070000Z','DTSTART;VALUE=DATE:'+fmt(x.due),'SUMMARY:'+x.b.name+' - '+money(x.b.amount),'DESCRIPTION:Bill Manager maksājuma atgādinājums','END:VEVENT')});
+ ics.push('END:VCALENDAR');const blob=new Blob([ics.join('\r\n')],{type:'text/calendar'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bill-manager-maksajumi.ics';a.click();URL.revokeObjectURL(a.href)
+};
+$('backupBtn').onclick=()=>{const blob=new Blob([JSON.stringify(bills,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bill-manager-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('restoreBtn').onclick=()=>$('restoreFile').click();
+$('restoreFile').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();bills=data;save();toast('Dati atjaunoti')}catch{toast('Neizdevās nolasīt rezerves kopiju')}};
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();checkReminders();
+</script>
+</body></html>
